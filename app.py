@@ -116,7 +116,7 @@ CACHE = {
 # ĳ?? ???? ?ð?(??)
 CACHE_TIME = {
 
-    "eth_price": 30,
+    "eth_price": 120,
     "chart_data": 30,
     "portfolio": 30,
     "statistics": 60,
@@ -127,7 +127,7 @@ CACHE_TIME = {
     "prev_ma60": 30,
     "cross_signal": 30,
     "signal": 30,
-    "wdm_price": 30,
+    "wdm_price": 180,
     # ==========================================================
     # FAQ Cache Time
     # ==========================================================
@@ -215,7 +215,7 @@ HOME_CACHE = {
 
 }
 
-HOME_CACHE_SECONDS = 30
+HOME_CACHE_SECONDS = 120
 # ============================================================
 # File Upload Setting
 # ============================================================
@@ -838,18 +838,8 @@ def save_wdm_chart_price(conn, price):
             VALUES(%s)
         """, (price,))
 
-        # 2. 최신 9,000개만 유지하고 오래된 기록 정리
-        #    id가 큰 기록을 최신 기록으로 간주합니다.
-        #    삽입과 삭제는 호출 측의 동일 트랜잭션에서 커밋됩니다.
-        cur.execute("""
-            DELETE FROM wdm_price_history
-            WHERE id NOT IN (
-                SELECT id
-                FROM wdm_price_history
-                ORDER BY id DESC
-                LIMIT 9000
-            )
-        """)
+        # 기존 가격 이력은 보존합니다.
+        # 매번 대량 DELETE를 실행하면 Neon 컴퓨트/쓰기 부하가 커집니다.
 
         cur.close()
         cur = None
@@ -1635,288 +1625,79 @@ def update_database():
 # ?湮 ??? ????
 # ==========================================================
 def save_access_log():
-
+    """Record a throttled visit using one DB transaction and two statements."""
+    conn = None
+    cur = None
     try:
-
-        import time
-
-        # ==========================================================
-        # Get Real Visitor IP
-        # ???? ?湮?? IP ????
-        # ==========================================================
-
-        forwarded = request.headers.get(
-            "X-Forwarded-For"
-        )
-
-        if forwarded:
-
-            ip = forwarded.split(",")[0].strip()
-
-        else:
-
-            ip = request.remote_addr
-
-
-        # ==========================================================
-        # Ignore Localhost
-        # ???? ?? ???? IP ????
-        # ==========================================================
-
-        if ip in (
-            "127.0.0.1",
-            "::1"
-        ):
-
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        ip = forwarded.split(",")[0].strip() if forwarded else request.remote_addr
+        if not ip or ip in ("127.0.0.1", "::1"):
             return
-
-
-        # ==========================================================
-        # Get Access Information
-        # ???? ?????? ?? ?????? ????
-        # ==========================================================
 
         path = request.path
-
-        agent = request.headers.get(
-            "User-Agent",
-            ""
+        agent = request.headers.get("User-Agent", "")
+        bot_keywords = (
+            "bot", "crawl", "spider", "Go-http-client",
+            "python", "curl", "Render", "Uptime", "monitor"
         )
-
-
-        # ==========================================================
-        # Ignore Bot / Crawler
-        # ?? ?? ???? ????
-        # ==========================================================
-
-        bot_keywords = [
-
-            "bot",
-            "crawl",
-            "spider",
-            "Go-http-client",
-            "python",
-            "curl",
-            "Render",
-            "Uptime",
-            "monitor"
-
-        ]
-
-
-        if any(
-            x.lower() in agent.lower()
-            for x in bot_keywords
-        ):
-
+        agent_lower = agent.lower()
+        if path == "/favicon.ico" or any(x.lower() in agent_lower for x in bot_keywords):
             return
-
-
-        # ==========================================================
-        # Ignore favicon
-        # ????? ??u ????
-        # ==========================================================
-
-        if path == "/favicon.ico":
-
-            return
-
-
-        # ==========================================================
-        # Access Log Cache
-        # ???? IP + ???? URL 30?? ??? ???? ????
-        # ==========================================================
 
         now = time.time()
-
         cache_key = f"{ip}:{path}"
-
-        if cache_key in ACCESS_LOG_CACHE:
-
-            last_time = ACCESS_LOG_CACHE[cache_key]
-
-            if now - last_time < ACCESS_LOG_CACHE_SECONDS:
-
-                return
+        last_time = ACCESS_LOG_CACHE.get(cache_key, 0)
+        if now - last_time < ACCESS_LOG_CACHE_SECONDS:
+            return
 
         ACCESS_LOG_CACHE[cache_key] = now
 
+        # Bound the in-memory cache without scanning it on every request.
+        if len(ACCESS_LOG_CACHE) > 5000:
+            cutoff = now - ACCESS_LOG_CACHE_SECONDS
+            for key, value in list(ACCESS_LOG_CACHE.items()):
+                if value < cutoff:
+                    ACCESS_LOG_CACHE.pop(key, None)
 
-        # ==========================================================
-        # ?????? Cache ????
-        # ==========================================================
-
-        expired_keys = []
-
-        for key, value in ACCESS_LOG_CACHE.items():
-
-            if now - value > ACCESS_LOG_CACHE_SECONDS:
-
-                expired_keys.append(key)
-
-        for key in expired_keys:
-
-            del ACCESS_LOG_CACHE[key]
-
-
-         # ==========================================================
-        # Get Visitor Country
-        # ?湮?? ???? ???? ???
-        #
-        # ??? ?????? ???? ??? ??????
-        # ??? ?? ??? ???(#) ???? ?? ???
-        # ==========================================================
-
-        country = "Unknown"
-
-        # try:
-        #
-        #     response = requests.get(
-        #         f"http://ip-api.com/json/{ip}",
-        #         timeout=0.5
-        #     )
-        #
-        #     data = response.json()
-        #
-        #     if data.get("success"):
-        #
-        #         country = data.get(
-        #             "country",
-        #             "Unknown"
-        #         )
-        #
-        # except Exception as e:
-        #
-        #     print(
-        #         "COUNTRY LOOKUP ERROR :",
-        #         e
-        #     )
-        #
-        #     country = "Unknown"
-
-        # ==========================================================
-        # Today Visitor Count ????
-        # ???? ?湮?? ????
-        # ==========================================================
-
-        execute("""
-            UPDATE site_statistics
-
-            SET today_visits = today_visits + 1
-
-            WHERE id = 1
-        """)
-
-        # ==========================================================
-        # ??￥ ???? ???
-        # ???? ??￥ ???? ?? ????
-        # ==========================================================
-
-        execute("""
-            UPDATE site_statistics
-
-            SET
-                today_visits = 0,
+        conn = get_db()
+        cur = conn.cursor()
+        # Update lifetime and daily counters atomically, including day rollover.
+        cur.execute("""
+            INSERT INTO site_statistics
+                (id, total_visits, today_visits, visit_date)
+            VALUES (1, 1, 1, CURRENT_DATE)
+            ON CONFLICT (id) DO UPDATE SET
+                total_visits = site_statistics.total_visits + 1,
+                today_visits = CASE
+                    WHEN site_statistics.visit_date = CURRENT_DATE
+                    THEN site_statistics.today_visits + 1
+                    ELSE 1
+                END,
                 visit_date = CURRENT_DATE
-
-            WHERE
-                id = 1
-
-            AND
-                visit_date <> CURRENT_DATE
         """)
-        # ==========================================================
-        # Insert Access Log
-        # ?湮 ??? ????
-        # ==========================================================
-
-        execute(
-
-            """
-            INSERT INTO access_logs
-            (
-                ip,
-                country,
-                path,
-                user_agent
-            )
-            VALUES
-            (%s,%s,%s,%s)
-            """,
-
-            (
-                ip,
-                country,
-                path,
-                agent
-            )
-
-        )
-
-        
-        # ==========================================================
-        # Total Visitor Count
-        # ???? ?湮?? ?? ????
-        # ==========================================================
-
-        execute(
-
-            """
-
-            UPDATE site_statistics
-
-            SET
-
-                total_visits = total_visits + 1
-
-            WHERE id = 1
-
-            """
-
-        )
-             
-        # ==========================================================
-        # Keep Latest 1000 Logs
-        # ??? ?湮 ??? 1000?? ????
-        # ==========================================================
-
-        execute(
-
-            """
-            DELETE FROM access_logs
-
-            WHERE id NOT IN
-            (
-                SELECT id
-                FROM access_logs
-                ORDER BY id DESC
-                LIMIT 1000
-            )
-            """
-
-        )
-
-
-        print(
-
-            f"ACCESS LOG : {ip} | {country} | {path}"
-
-        )
-
+        cur.execute("""
+            INSERT INTO access_logs (ip, country, path, user_agent)
+            VALUES (%s, %s, %s, %s)
+        """, (ip, "Unknown", path, agent))
+        conn.commit()
 
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        print("ACCESS LOG ERROR:", e)
+    finally:
+        if cur is not None:
+            try:
+                cur.close()
+            except Exception:
+                pass
+        if conn is not None:
+            close_db(conn, discard=bool(getattr(conn, "closed", 0)))
 
-        import traceback
 
-        traceback.print_exc()
-
-        print(
-
-            "ACCESS LOG ERROR :",
-
-            e
-
-        )
 # ==========================================================
 # Unique Visitor Count
 # ??? ???? ?湮?? ?? ???
@@ -2284,9 +2065,9 @@ def get_eth_price():
                 "ids":"ethereum",
                 "vs_currencies":"usd"
             },
-            timeout=5
+            timeout=(3, 8)
         )
-
+        response.raise_for_status()
 
         data = response.json()
 
@@ -2314,22 +2095,26 @@ def get_eth_price():
 # ???a ??? ??y?
 # ------------------------------------------------------------
 def get_latest_price():
+    """Return the latest stored ETH price with a short process-local cache."""
+    now = time.time()
+    cached = CACHE.get("eth_db_price")
+    cached_at = CACHE.get("eth_db_price_time", 0)
+
+    if cached is not None and now - cached_at < 60:
+        return float(cached)
 
     row = fetch_one("""
-
         SELECT price
-
         FROM eth_price
-
         ORDER BY id DESC
-
         LIMIT 1
-
     """)
 
-    if row:
-
-        return float(row["price"])
+    if row and row.get("price") is not None:
+        price = float(row["price"])
+        CACHE["eth_db_price"] = price
+        CACHE["eth_db_price_time"] = now
+        return price
 
     return None
 # ============================================================
@@ -2365,7 +2150,7 @@ def get_latest_wdm_price():
 
     if error_time:
 
-        if now - error_time < 60:
+        if now - error_time < 180:
 
             if cached_price is not None:
                 return float(cached_price)
@@ -2865,13 +2650,6 @@ def save_eth_price(price):
 
     )
 
-    keep_latest_rows(
-
-        "eth_price",
-
-        10000
-
-    )
 @app.route("/save-wdm-price", methods=["GET", "POST"])
 def save_wdm_price():
 
@@ -3958,6 +3736,8 @@ def auto_save_eth():
 
                 new_id = cur.fetchone()["id"]
                 conn.commit()
+                CACHE["eth_db_price"] = float(price)
+                CACHE["eth_db_price_time"] = time.time()
 
             except Exception:
                 if conn is not None:
@@ -4063,13 +3843,6 @@ def auto_save_eth():
 
         except Exception as e:
             print("AUTO ETH SAVE ERROR :", e)
-            traceback.print_exc()
-
-        try:
-            keep_latest_rows("eth_price", 10000)
-            keep_latest_rows("trading_records", 10000)
-        except Exception as e:
-            print("AUTO ETH CLEANUP ERROR :", e)
             traceback.print_exc()
 
         time.sleep(600)
@@ -5237,7 +5010,7 @@ def home():
     try:
         cached_data = HOME_CACHE.get("data")
         cached_time = HOME_CACHE.get("time", 0)
-        if cached_data is not None and current_time - cached_time < 120:
+        if cached_data is not None and current_time - cached_time < HOME_CACHE_SECONDS:
             donations = cached_data
         else:
             conn = None
@@ -7058,7 +6831,6 @@ def add_donation():
         )
     )
 
-    keep_latest_rows("donation_records")
 
     return redirect("/admin/dashboard")
 
@@ -7943,28 +7715,21 @@ def wdm_chart_data():
 
         }), 500
 @app.after_request
-def add_cache_headers(response):
-
-    if request.path.startswith("/static/"):
-
-        response.cache_control.public = True
-
-        response.cache_control.max_age = 86400
-
-    return response
-
-@app.after_request
 def add_headers(response):
+    """Apply one consistent cache policy without disabling all browser caching."""
+    path = request.path or ""
 
-    if request.path.startswith("/static/"):
-
+    if path.startswith("/static/"):
         response.cache_control.public = True
-
         response.cache_control.max_age = 86400
-
+    elif path in ("/price-api", "/swap-api", "/wdm-chart-data"):
+        response.cache_control.public = True
+        response.cache_control.max_age = 30
+    elif path == "/":
+        response.cache_control.public = True
+        response.cache_control.max_age = 30
     else:
-
-        response.cache_control.no_cache = True
+        response.cache_control.no_store = True
 
     return response
 # ============================================================
@@ -7993,14 +7758,41 @@ except Exception as e:
 # Start Auto Save Threads
 # ============================================================
 
-# Enable explicitly with ENABLE_BACKGROUND_JOBS=true after checking Neon quota.
-if (
-    __name__ != "__main__"
-    and os.environ.get("ENABLE_BACKGROUND_JOBS", "false").strip().lower()
-    in ("1", "true", "yes", "on")
-):
-    threading.Thread(target=auto_save_eth, daemon=True, name="wdm-auto-eth").start()
-    threading.Thread(target=auto_save_wdm, daemon=True, name="wdm-auto-wdm").start()
+# Background price collection is enabled by default on Render/Gunicorn.
+# Set ENABLE_BACKGROUND_JOBS=false to disable it.
+# A non-blocking OS file lock prevents multiple Gunicorn workers on the same
+# Render instance from starting duplicate collectors.
+_BACKGROUND_JOB_LOCK_HANDLE = None
+
+def start_background_jobs_once():
+    global _BACKGROUND_JOB_LOCK_HANDLE
+
+    enabled = os.environ.get("ENABLE_BACKGROUND_JOBS", "true").strip().lower()
+    if enabled not in ("1", "true", "yes", "on"):
+        print("[BACKGROUND JOBS] Disabled by ENABLE_BACKGROUND_JOBS.")
+        return
+
+    if __name__ == "__main__":
+        return
+
+    try:
+        import fcntl
+        lock_handle = open("/tmp/wdm-background-jobs.lock", "w")
+        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _BACKGROUND_JOB_LOCK_HANDLE = lock_handle
+    except (ImportError, BlockingIOError, OSError):
+        print("[BACKGROUND JOBS] Another worker owns the collector lock.")
+        return
+
+    threading.Thread(
+        target=auto_save_eth, daemon=True, name="wdm-auto-eth"
+    ).start()
+    threading.Thread(
+        target=auto_save_wdm, daemon=True, name="wdm-auto-wdm"
+    ).start()
+    print("[BACKGROUND JOBS] ETH and WDM collectors started.")
+
+start_background_jobs_once()
 # PART 10 : app.run()
 # ==========================================================
 
