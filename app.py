@@ -1,4 +1,14 @@
 # ============================================================
+# NEON DB USAGE OPTIMIZATION UPDATE
+# 2026-12-01
+# - ETH/WDM normal price collection interval: 10 min -> 15 min
+# - Default interval: 900 seconds (about 96 cycles/day per collector)
+# - Optional Render env override: PRICE_HISTORY_INTERVAL_SECONDS
+# - Retry waits and existing historical records are preserved
+# - No automatic historical-data deletion is enabled
+# ============================================================
+
+# ============================================================
 # DB CONNECTION POOL SAFETY PATCH
 # 2026-09-18
 # - get_db()???? ?뿩?? connection ????
@@ -155,6 +165,13 @@ CACHE_TIME = {
 ACCESS_LOG_CACHE = {}
 
 ACCESS_LOG_CACHE_SECONDS = 30
+
+# Neon DB write optimization: collect ETH/WDM prices every 15 minutes by default.
+# Can be overridden in the Render environment with PRICE_HISTORY_INTERVAL_SECONDS.
+PRICE_HISTORY_INTERVAL_SECONDS = max(
+    300,
+    int(os.environ.get("PRICE_HISTORY_INTERVAL_SECONDS", "900"))
+)
 
 # ------------------------------------------------------------
 # Flask
@@ -3845,7 +3862,7 @@ def auto_save_eth():
             print("AUTO ETH SAVE ERROR :", e)
             traceback.print_exc()
 
-        time.sleep(600)
+        time.sleep(PRICE_HISTORY_INTERVAL_SECONDS)
 
 def auto_save_wdm():
 
@@ -3977,10 +3994,10 @@ def auto_save_wdm():
 
 
             # ------------------------------------------------
-            # ???? ???? ?? 10?? ?? ???? ????
+            # Normal WDM collection interval is 15 minutes by default.
             # ------------------------------------------------
 
-            time.sleep(600)
+            time.sleep(PRICE_HISTORY_INTERVAL_SECONDS)
 
 
         except Exception as e:
