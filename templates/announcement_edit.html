@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ko">
 
@@ -5,7 +6,113 @@
 
 <meta charset="UTF-8">
 
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>공지 수정</title>
+
+<style>
+
+body{
+
+    background:#111;
+
+    color:white;
+
+    font-family:Arial;
+
+    width:800px;
+
+    max-width:calc(100% - 40px);
+
+    margin:30px auto;
+
+}
+
+input[type="text"]{
+
+    width:500px;
+
+    max-width:100%;
+
+    padding:10px;
+
+    box-sizing:border-box;
+
+}
+
+textarea{
+
+    width:100%;
+
+    padding:10px;
+
+    box-sizing:border-box;
+
+}
+
+input[type="file"]{
+
+    margin-top:10px;
+
+    padding:10px;
+
+    background:#222;
+
+    color:white;
+
+    width:100%;
+
+    box-sizing:border-box;
+
+}
+
+button{
+
+    padding:12px 30px;
+
+    margin-top:20px;
+
+    cursor:pointer;
+
+}
+
+.attachment{
+
+    background:#222;
+
+    padding:15px;
+
+    border-radius:8px;
+
+    margin-top:15px;
+
+}
+
+a{
+
+    color:cyan;
+
+    text-decoration:none;
+
+}
+
+a:hover{
+
+    text-decoration:underline;
+
+}
+
+.file-info{
+
+    color:#aaa;
+
+    font-size:13px;
+
+    margin-top:8px;
+
+}
+
+</style>
 
 </head>
 
@@ -13,7 +120,7 @@
 
 <h2>공지 수정</h2>
 
-<form method="POST">
+<form method="POST" enctype="multipart/form-data">
 
 제목<br>
 
@@ -21,7 +128,7 @@
 type="text"
 name="title"
 value="{{ row.title }}"
-style="width:500px">
+required>
 
 <br><br>
 
@@ -30,9 +137,70 @@ style="width:500px">
 <textarea
 name="content"
 rows="10"
-cols="80">{{ row.content }}</textarea>
+cols="80"
+required>{{ row.content }}</textarea>
 
 <br><br>
+
+<!-- =====================================================
+Existing Attachment
+===================================================== -->
+
+<h3>현재 첨부파일</h3>
+
+{% if row.file_name and row.file_path %}
+
+<div class="attachment">
+
+<p>
+
+{{ row.file_name }}
+
+</p>
+
+<a
+href="{{ url_for('download_announcement_file', id=row.id) }}">
+
+↓ 기존 첨부파일 다운로드
+
+</a>
+
+</div>
+
+{% else %}
+
+<p>등록된 첨부파일이 없습니다.</p>
+
+{% endif %}
+
+<br>
+
+<!-- =====================================================
+New Attachment
+===================================================== -->
+
+<h3>새 첨부파일 선택</h3>
+
+<input
+type="file"
+name="file"
+accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.jpg,.jpeg,.png,.gif,.hwp,.webp">
+
+<div class="file-info">
+
+새 파일을 선택하면 기존 첨부파일 대신 새 파일이 등록됩니다.
+
+<br>
+
+새 파일을 선택하지 않으면 기존 첨부파일이 유지됩니다.
+
+<br>
+
+최대 파일 크기: 10MB
+
+</div>
+
+<br>
 
 <button type="submit">
 
@@ -53,3 +221,4 @@ cols="80">{{ row.content }}</textarea>
 </body>
 
 </html>
+```
