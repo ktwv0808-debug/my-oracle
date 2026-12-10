@@ -1,34 +1,47 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 
 <head>
 
 <meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Announcement Detail</title>
 
 <style>
 
 body{
+
     font-family:Arial;
     background:#f4f4f4;
     margin:40px;
+
 }
 
 .container{
+
     width:900px;
+    max-width:100%;
     margin:auto;
     background:white;
     padding:30px;
     border-radius:10px;
     box-shadow:0 0 10px #ccc;
+    box-sizing:border-box;
+
 }
 
 h1{
+
     color:#0066cc;
+    overflow-wrap:anywhere;
+
 }
 
 .btn{
+
     display:inline-block;
     padding:10px 20px;
     background:#0066cc;
@@ -36,20 +49,108 @@ h1{
     text-decoration:none;
     border-radius:6px;
     margin-top:20px;
+
 }
 
 .btn:hover{
+
     background:#003d80;
+
 }
 
 pre{
+
     white-space:pre-wrap;
+    overflow-wrap:anywhere;
     font-size:17px;
+    font-family:Arial;
+
 }
 
 .info{
+
     color:#888;
     margin-top:20px;
+
+}
+
+/* ------------------------------------------------------
+Attachment
+------------------------------------------------------ */
+
+.attachment{
+
+    margin-top:25px;
+    padding:18px;
+    background:#f0f5fa;
+    border:1px solid #d5e3f0;
+    border-radius:8px;
+
+}
+
+.attachment-title{
+
+    color:#555;
+    font-weight:bold;
+    margin-bottom:12px;
+
+}
+
+.file-name{
+
+    color:#333;
+    overflow-wrap:anywhere;
+    margin-bottom:12px;
+
+}
+
+.download-btn{
+
+    display:inline-block;
+    padding:10px 18px;
+    background:#28a745;
+    color:white;
+    text-decoration:none;
+    border-radius:6px;
+
+}
+
+.download-btn:hover{
+
+    background:#218838;
+
+}
+
+/* ------------------------------------------------------
+Mobile
+------------------------------------------------------ */
+
+@media(max-width:700px){
+
+    body{
+
+        margin:15px;
+
+    }
+
+    .container{
+
+        padding:20px;
+
+    }
+
+    h1{
+
+        font-size:24px;
+
+    }
+
+    pre{
+
+        font-size:15px;
+
+    }
+
 }
 
 </style>
@@ -72,6 +173,38 @@ Created :
 {{ row.created_at }}
 
 </div>
+
+<!-- =====================================================
+Attachment Download
+===================================================== -->
+
+{% if row.file_name and row.file_path %}
+
+<div class="attachment">
+
+<div class="attachment-title">
+
+Attached File
+
+</div>
+
+<div class="file-name">
+
+{{ row.file_name }}
+
+</div>
+
+<a
+href="{{ url_for('download_announcement_file', id=row.id) }}"
+class="download-btn">
+
+↓ Download Attachment
+
+</a>
+
+</div>
+
+{% endif %}
 
 <br>
 
