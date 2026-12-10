@@ -1,15 +1,12 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 
 <head>
-<!-- ==========================================================
-     통합관리 대시보드 이동
-========================================================== -->
 
-<a href="/admin/dashboard" class="btn btn-dark mb-3">
-    🏠 관리자 대시보드
-</a>
 <meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Announcement CMS</title>
 
@@ -18,11 +15,8 @@
 body{
 
     background:#111;
-
     color:white;
-
     font-family:Arial;
-
     margin:0;
 
 }
@@ -30,10 +24,9 @@ body{
 .container{
 
     width:90%;
-
     margin:auto;
-
     margin-top:30px;
+    margin-bottom:50px;
 
 }
 
@@ -46,31 +39,37 @@ h2{
 input,textarea{
 
     width:100%;
-
     padding:10px;
-
     margin-top:8px;
-
     margin-bottom:15px;
-
     background:#222;
-
     color:white;
-
     border:1px solid #555;
+    box-sizing:border-box;
+
+}
+
+input[type="file"]{
+
+    padding:12px;
+
+}
+
+.file-info{
+
+    color:#aaa;
+    font-size:13px;
+    margin-top:-8px;
+    margin-bottom:15px;
 
 }
 
 button{
 
     padding:10px 25px;
-
     background:#00bfff;
-
     color:white;
-
     border:none;
-
     cursor:pointer;
 
 }
@@ -84,9 +83,7 @@ button:hover{
 table{
 
     width:100%;
-
     border-collapse:collapse;
-
     margin-top:40px;
 
 }
@@ -94,7 +91,6 @@ table{
 th{
 
     background:#333;
-
     padding:10px;
 
 }
@@ -102,7 +98,6 @@ th{
 td{
 
     border:1px solid #444;
-
     padding:10px;
 
 }
@@ -122,7 +117,6 @@ tr:hover{
 a{
 
     color:cyan;
-
     text-decoration:none;
 
 }
@@ -136,8 +130,54 @@ a:hover{
 .logout{
 
     float:right;
-
     margin-bottom:20px;
+
+}
+
+.dashboard{
+
+    display:inline-block;
+    padding:10px 15px;
+    background:#333;
+    border-radius:5px;
+    margin-bottom:20px;
+
+}
+
+.attachment{
+
+    background:#222;
+    padding:12px;
+    margin-bottom:15px;
+    border-radius:6px;
+
+}
+
+.attachment a{
+
+    color:#00bfff;
+
+}
+
+@media(max-width:700px){
+
+    .container{
+
+        width:95%;
+
+    }
+
+    table{
+
+        font-size:13px;
+
+    }
+
+    th,td{
+
+        padding:6px;
+
+    }
 
 }
 
@@ -149,11 +189,15 @@ a:hover{
 
 <div class="container">
 
-<h2>
+<!-- ======================================================
+Admin Dashboard
+====================================================== -->
 
-📢 Announcement CMS
+<a href="/admin/dashboard" class="dashboard">
 
-</h2>
+🏠 관리자 대시보드
+
+</a>
 
 <div class="logout">
 
@@ -165,7 +209,17 @@ Logout
 
 </div>
 
-<form method="POST">
+<h2>
+
+📢 Announcement CMS
+
+</h2>
+
+<!-- ======================================================
+Announcement Form
+====================================================== -->
+
+<form method="POST" enctype="multipart/form-data">
 
 {% if edit_row %}
 
@@ -203,6 +257,72 @@ name="content"
 rows="8"
 required
 >{{ edit_row.content }}</textarea>
+
+<!-- Existing Attachment -->
+
+<h3>
+
+Current Attachment
+
+</h3>
+
+{% if edit_row.file_name and edit_row.file_path %}
+
+<div class="attachment">
+
+<p>
+
+{{ edit_row.file_name }}
+
+</p>
+
+<a
+href="{{ url_for('download_announcement_file', id=edit_row.id) }}"
+target="_blank">
+
+↓ Download Existing File
+
+</a>
+
+</div>
+
+{% else %}
+
+<p>
+
+No attachment registered.
+
+</p>
+
+{% endif %}
+
+<!-- New Attachment -->
+
+<h3>
+
+Replace Attachment (Optional)
+
+</h3>
+
+<input
+type="file"
+name="file"
+accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.jpg,.jpeg,.png,.gif,.hwp,.webp"
+>
+
+<div class="file-info">
+
+새 파일을 선택하면 기존 첨부파일 대신 새 파일이 등록됩니다.
+
+<br>
+
+새 파일을 선택하지 않으면 기존 첨부파일이 유지됩니다.
+
+<br>
+
+최대 파일 크기: 10MB
+
+</div>
 
 <button type="submit">
 
@@ -246,6 +366,30 @@ rows="8"
 required
 ></textarea>
 
+<!-- New Attachment -->
+
+<h3>
+
+Attachment (Optional)
+
+</h3>
+
+<input
+type="file"
+name="file"
+accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.jpg,.jpeg,.png,.gif,.hwp,.webp"
+>
+
+<div class="file-info">
+
+지원 파일: PDF, Word, Excel, PowerPoint, TXT, ZIP, RAR, 이미지, HWP
+
+<br>
+
+최대 파일 크기: 10MB
+
+</div>
+
 <button type="submit">
 
 Save
@@ -255,7 +399,12 @@ Save
 {% endif %}
 
 </form>
+
 <hr>
+
+<!-- ======================================================
+Announcement List
+====================================================== -->
 
 <h3>
 
@@ -279,9 +428,15 @@ Title
 
 </th>
 
-<th width="200">
+<th width="180">
 
 Date
+
+</th>
+
+<th width="120">
+
+Attachment
 
 </th>
 
@@ -305,11 +460,13 @@ Action
 
 <td>
 
-    <a href="/admin2/announcement/{{ row.id }}"_blank">
+<a
+href="/admin2/announcement/{{ row.id }}"
+target="_blank">
 
-        {{ row.title }}
+{{ row.title }}
 
-    </a>
+</a>
 
 </td>
 
@@ -319,18 +476,44 @@ Action
 
 </td>
 
+<td align="center">
+
+{% if row.file_name and row.file_path %}
+
+<a
+href="{{ url_for('download_announcement_file', id=row.id) }}"
+target="_blank">
+
+Download
+
+</a>
+
+{% else %}
+
+-
+
+{% endif %}
+
+</td>
+
 <td class="action">
 
-    <a href="/admin2/announcement?edit={{ row.id }}">
-        Edit
-    </a>
+<a href="/admin2/announcement?edit={{ row.id }}">
 
-    &nbsp;&nbsp;
+Edit
 
-   <a href="/admin2/announcement/delete/{{ row.id }}"
-   onclick="return confirm('Delete this announcement?')">
-    Delete
 </a>
+
+&nbsp;&nbsp;
+
+<a
+href="/admin2/announcement/delete/{{ row.id }}"
+onclick="return confirm('Delete this announcement?')">
+
+Delete
+
+</a>
+
 </td>
 
 </tr>
