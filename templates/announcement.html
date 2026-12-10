@@ -1,9 +1,11 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
 
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Announcement</title>
 
@@ -27,6 +29,8 @@ Container
 
     width:900px;
 
+    max-width:calc(100% - 40px);
+
     margin:50px auto;
 
     background:white;
@@ -38,6 +42,8 @@ Container
     box-shadow:0 0 20px rgba(0,0,0,.2);
 
     position:relative;
+
+    box-sizing:border-box;
 
 }
 
@@ -149,6 +155,68 @@ a:hover{
 
 }
 
+/* ------------------------------------------------------
+Attachment Download
+------------------------------------------------------ */
+
+.download-link{
+
+    display:inline-block;
+
+    background:#28a745;
+
+    color:white;
+
+    padding:7px 12px;
+
+    border-radius:6px;
+
+    font-size:13px;
+
+    white-space:nowrap;
+
+}
+
+.download-link:hover{
+
+    background:#218838;
+
+    color:white;
+
+    text-decoration:none;
+
+}
+
+/* ------------------------------------------------------
+Mobile Responsive
+------------------------------------------------------ */
+
+@media(max-width:700px){
+
+    .container{
+
+        padding:20px;
+
+        margin:20px auto;
+
+        overflow-x:auto;
+
+    }
+
+    table{
+
+        min-width:600px;
+
+    }
+
+    h1{
+
+        font-size:24px;
+
+    }
+
+}
+
 </style>
 
 </head>
@@ -180,7 +248,7 @@ Announcement
 
 <tr>
 
-<th width="10%">
+<th width="8%">
 
 No
 
@@ -192,9 +260,15 @@ Title
 
 </th>
 
-<th width="25%">
+<th width="20%">
 
 Date
+
+</th>
+
+<th width="20%">
+
+Attachment
 
 </th>
 
@@ -226,6 +300,26 @@ Date
 
 </td>
 
+<td>
+
+{% if row.file_name and row.file_path %}
+
+<a
+href="{{ url_for('download_announcement_file', id=row.id) }}"
+class="download-link">
+
+↓ Download
+
+</a>
+
+{% else %}
+
+-
+
+{% endif %}
+
+</td>
+
 </tr>
 
 {% endfor %}
@@ -237,3 +331,4 @@ Date
 </body>
 
 </html>
+```
