@@ -47,6 +47,7 @@ import psycopg2
 from psycopg2.pool import ThreadedConnectionPool
 from psycopg2.extras import RealDictCursor
 from flask import send_file
+from io import BytesIO
 from flask_compress import Compress
 from psycopg2 import OperationalError
 
@@ -240,6 +241,8 @@ HOME_CACHE_SECONDS = 120
 UPLOAD_FOLDER = "static/uploads/content"
 
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+# Announcement attachment upload limit: 10 MB.
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 # ============================================================
 # Allowed Upload Extensions
 # ============================================================
@@ -1199,6 +1202,16 @@ def init_db():
 
     )
 
+    """)
+
+    # Announcement attachment columns (safe upgrade for existing databases).
+    cur.execute("""
+        ALTER TABLE announcements
+        ADD COLUMN IF NOT EXISTS file_name TEXT
+    """)
+    cur.execute("""
+        ALTER TABLE announcements
+        ADD COLUMN IF NOT EXISTS file_path TEXT
     """)
 
     # ============================================================
@@ -5501,76 +5514,174 @@ def announcement():
 @app.route("/admin2/announcement", methods=["GET", "POST"])
 def admin2_announcement():
 
-  
-    
+    # Only an authenticated administrator may create/edit announcements
+    # or upload supporting files.
+    if not session.get("admin"):
+        return redirect("/admin/login")
 
-    # ==========================================================
-    # Add / Update
-    # ==========================================================
     if request.method == "POST":
 
         action = request.form.get("action")
+        title = request.form.get("title", "").strip()
+        content = request.form.get("content", "").strip()
 
-        title = request.form["title"]
+        if not title or not content:
+            return "제목과 내용을 입력해 주세요.", 400
 
-        content = request.form["content"]
+        upload_file = request.files.get("file")
+        new_file_name = None
+        new_file_path = None
 
-        # ???
+        # Optional attachment upload to the existing GitHub storage helper.
+        if upload_file and upload_file.filename:
+            original_name = os.path.basename(
+                upload_file.filename.replace("\\", "/")
+            ).strip()
+
+            if not original_name or not allowed_file(original_name):
+                return "허용되지 않는 파일 형식입니다.", 400
+
+            if len(original_name) > 180:
+                original_name = original_name[-180:]
+
+            extension = os.path.splitext(original_name)[1].lower()
+            stored_name = f"{uuid.uuid4().hex}{extension}"
+
+            # The existing helper requires these Render environment variables.
+            required_github_settings = (
+                os.getenv("GITHUB_TOKEN"),
+                os.getenv("GITHUB_REPO"),
+                os.getenv("GITHUB_BRANCH"),
+                os.getenv("GITHUB_FOLDER"),
+            )
+            if not all(required_github_settings):
+                return (
+                    "파일 저장 설정이 완료되지 않았습니다. "
+                    "Render의 GitHub 환경변수를 확인해 주세요."
+                ), 500
+
+            github_url = upload_file_to_github(upload_file, stored_name)
+
+            if not github_url:
+                return "파일 업로드에 실패했습니다. 잠시 후 다시 시도해 주세요.", 502
+
+            new_file_name = original_name
+            new_file_path = github_url
+
         if action == "add":
 
-            add_announcement(title, content)
+            execute("""
+                INSERT INTO announcements
+                    (title, content, file_name, file_path)
+                VALUES (%s, %s, %s, %s)
+            """, (
+                title,
+                content,
+                new_file_name,
+                new_file_path
+            ))
 
-        # ????
+            CACHE["announcement"] = None
+            CACHE["announcement_time"] = 0
+
         elif action == "edit":
 
-            announcement_id = request.form["id"]
+            announcement_id = request.form.get("id")
+            if not announcement_id or not announcement_id.isdigit():
+                return "잘못된 공지사항 번호입니다.", 400
 
-            update_announcement(
-                announcement_id,
-                title,
-                content
-            )
+            if new_file_path:
+                execute("""
+                    UPDATE announcements
+                    SET title=%s,
+                        content=%s,
+                        file_name=%s,
+                        file_path=%s,
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE id=%s
+                """, (
+                    title,
+                    content,
+                    new_file_name,
+                    new_file_path,
+                    int(announcement_id)
+                ))
+            else:
+                # Keep the existing attachment when no replacement is selected.
+                update_announcement(
+                    int(announcement_id),
+                    title,
+                    content
+                )
 
+        else:
+            return "잘못된 요청입니다.", 400
+
+        CACHE["announcement"] = None
+        CACHE["announcement_time"] = 0
         return redirect("/admin2/announcement")
 
-    # ==========================================================
-    # Edit Mode
-    # ==========================================================
     edit_id = request.args.get("edit")
-
     edit_row = None
 
     if edit_id:
-        edit_row = get_announcement(edit_id)
+        if not edit_id.isdigit():
+            return "잘못된 공지사항 번호입니다.", 400
+        edit_row = get_announcement(int(edit_id))
 
-    # ----------------------------------------------------------
-    # ???? ???
-    # ----------------------------------------------------------
     rows = fetch_all("""
-
         SELECT *
-
         FROM announcements
-
         ORDER BY id DESC
-
     """)
 
     return render_template(
-
         "admin2_announcement.html",
-
         rows=rows,
-
         edit_row=edit_row
-
     )
+
+
 # ==========================================================
 # Announcement Detail
 # ??? ????? ???? ??????
 # ?????? ??? :
 # @app.route("/announcement") ??? ???
 # ==========================================================
+
+@app.route("/announcement/file/<int:id>")
+def download_announcement_file(id):
+
+    row = get_announcement(id)
+
+    if not row or not row.get("file_path"):
+        return "첨부파일을 찾을 수 없습니다.", 404
+
+    file_url = row["file_path"]
+
+    # Only retrieve files from the GitHub raw-content host.
+    from urllib.parse import urlparse
+    parsed_url = urlparse(file_url)
+
+    if parsed_url.scheme != "https" or parsed_url.hostname != "raw.githubusercontent.com":
+        return "허용되지 않는 파일 주소입니다.", 400
+
+    try:
+        response = requests.get(file_url, timeout=(5, 20))
+        response.raise_for_status()
+
+        download_name = row.get("file_name") or f"announcement-{id}-attachment"
+        return send_file(
+            BytesIO(response.content),
+            as_attachment=True,
+            download_name=download_name,
+            mimetype="application/octet-stream"
+        )
+
+    except requests.RequestException as e:
+        print("ANNOUNCEMENT FILE DOWNLOAD ERROR:", e)
+        return "첨부파일을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.", 502
+
 
 @app.route("/announcement/<int:id>")
 def announcement_detail(id):
