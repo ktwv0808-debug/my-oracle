@@ -1,9 +1,12 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
 
 <meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Announcement</title>
 
@@ -23,7 +26,7 @@ body{
 
     width:80%;
 
-    margin:auto;
+    margin:50px auto;
 
 }
 
@@ -32,6 +35,12 @@ a{
     color:cyan;
 
     text-decoration:none;
+
+}
+
+a:hover{
+
+    text-decoration:underline;
 
 }
 
@@ -49,9 +58,79 @@ pre{
 
     white-space:pre-wrap;
 
+    overflow-wrap:anywhere;
+
     color:white;
 
     font-family:Arial;
+
+}
+
+/* ------------------------------------------------------
+Attachment
+------------------------------------------------------ */
+
+.attachment{
+
+    margin-top:25px;
+
+    padding:15px;
+
+    background:#333;
+
+    border-radius:8px;
+
+}
+
+.attachment-title{
+
+    color:#aaa;
+
+    margin-bottom:10px;
+
+    font-weight:bold;
+
+}
+
+.download-btn{
+
+    display:inline-block;
+
+    background:#087f8c;
+
+    color:white;
+
+    padding:10px 18px;
+
+    border-radius:6px;
+
+    margin-top:5px;
+
+}
+
+.download-btn:hover{
+
+    background:#05636d;
+
+    text-decoration:none;
+
+}
+
+/* ------------------------------------------------------
+Back Button
+------------------------------------------------------ */
+
+.back-btn{
+
+    display:inline-block;
+
+    padding:10px 18px;
+
+    background:#333;
+
+    border-radius:6px;
+
+    color:cyan;
 
 }
 
@@ -83,15 +162,51 @@ Created :
 
 </p>
 
+<!-- =====================================================
+Attachment Download
+===================================================== -->
+
+{% if row.file_name and row.file_path %}
+
+<div class="attachment">
+
+<div class="attachment-title">
+
+Attached File
+
+</div>
+
+<p>
+
+{{ row.file_name }}
+
+</p>
+
+<a
+href="{{ url_for('download_announcement_file', id=row.id) }}"
+class="download-btn">
+
+↓ Download Attachment
+
+</a>
+
+</div>
+
+{% endif %}
+
 </div>
 
 <br>
 
-<a href="/announcement" class="btn">
-    ← Back to List
+<a href="/announcement" class="back-btn">
+
+← Back to List
+
 </a>
+
 </div>
 
 </body>
 
 </html>
+```
