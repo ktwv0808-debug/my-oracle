@@ -5,6 +5,8 @@
 
 <meta charset="UTF-8">
 
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>공지 등록</title>
 
 <style>
@@ -19,7 +21,9 @@ body{
 
     width:800px;
 
-    margin:auto;
+    max-width:calc(100% - 40px);
+
+    margin:30px auto;
 
 }
 
@@ -30,6 +34,8 @@ input{
     padding:10px;
 
     margin-top:10px;
+
+    box-sizing:border-box;
 
 }
 
@@ -43,6 +49,40 @@ textarea{
 
     margin-top:10px;
 
+    box-sizing:border-box;
+
+}
+
+.file-label{
+
+    display:block;
+
+    margin-top:20px;
+
+    font-weight:bold;
+
+}
+
+.file-input{
+
+    background:#222;
+
+    color:white;
+
+    border:1px solid #555;
+
+    padding:12px;
+
+}
+
+.file-info{
+
+    color:#bbb;
+
+    font-size:13px;
+
+    margin-top:8px;
+
 }
 
 button{
@@ -50,6 +90,8 @@ button{
     padding:12px 30px;
 
     margin-top:20px;
+
+    cursor:pointer;
 
 }
 
@@ -61,7 +103,7 @@ button{
 
 <h2>공지 등록</h2>
 
-<form method="POST">
+<form method="POST" enctype="multipart/form-data">
 
 <input
 
@@ -80,6 +122,32 @@ name="content"
 placeholder="내용"
 
 required></textarea>
+
+<label class="file-label">
+
+첨부파일 (선택)
+
+</label>
+
+<input
+
+type="file"
+
+name="file"
+
+class="file-input"
+
+accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.jpg,.jpeg,.png,.gif,.hwp,.webp">
+
+<div class="file-info">
+
+지원 파일: PDF, Word, Excel, PowerPoint, TXT, ZIP, RAR, 이미지, HWP
+
+<br>
+
+최대 파일 크기: 10MB
+
+</div>
 
 <br>
 
