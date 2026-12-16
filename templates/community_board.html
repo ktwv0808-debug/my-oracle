@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>국내 자유게시판 | W-donation</title>
+  <style>
+:root { color-scheme: light; --ink:#17212b; --muted:#667085; --line:#e5e7eb; --brand:#176b55; --bg:#f5f7f8; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:Arial,"Noto Sans KR",sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
+.wrap { width:min(920px, calc(100% - 32px)); margin:32px auto; }
+header { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; margin-bottom:18px; }
+h1 { margin:0 0 8px; font-size:clamp(25px,4vw,34px); }
+.sub { color:var(--muted); margin:0; }
+nav { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+a { color:var(--brand); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.btn, button { display:inline-block; border:0; border-radius:9px; background:var(--brand); color:#fff; padding:10px 16px; font-size:15px; cursor:pointer; text-decoration:none; }
+.btn.secondary { background:#eef3f1; color:var(--brand); }
+.panel { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; margin:14px 0; }
+table { width:100%; border-collapse:collapse; }
+th,td { text-align:left; padding:12px 9px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-size:13px; }
+.meta { color:var(--muted); font-size:13px; white-space:nowrap; }
+input,textarea { width:100%; border:1px solid #cfd5dc; border-radius:8px; padding:11px; font:inherit; margin:6px 0 14px; }
+textarea { min-height:220px; resize:vertical; }
+label { font-weight:600; display:block; }
+.error { color:#b42318; background:#fff1f0; border-radius:8px; padding:10px 12px; }
+.content { white-space:pre-wrap; overflow-wrap:anywhere; }
+.pagination { display:flex; justify-content:center; gap:14px; padding:18px; }
+footer { color:var(--muted); font-size:13px; text-align:center; padding:22px 0; }
+@media(max-width:620px) { .wrap{width:calc(100% - 20px);margin:12px auto} header,.panel{padding:16px} th:nth-child(3),td:nth-child(3){display:none} }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    
+<header>
+  <h1>{% if lang == 'en' %}W-donation International Community{% else %}W-donation 국내 자유게시판{% endif %}</h1>
+  <p class="sub">{% if lang == 'en' %}Share ideas, questions, and information with the global community.{% else %}한국어로 자유롭게 의견과 정보를 나누는 공간입니다.{% endif %}</p>
+  <nav>
+    <a class="btn" href="/community/{{ lang }}/write">{% if lang == 'en' %}Write a Post{% else %}글쓰기{% endif %}</a>
+    {% if lang == 'en' %}
+      <a class="btn secondary" href="/community/ko">한국어 게시판</a>
+      <a class="btn secondary" href="/">Home</a>
+    {% else %}
+      <a class="btn secondary" href="/community/en">English Board</a>
+      <a class="btn secondary" href="/">홈페이지</a>
+    {% endif %}
+  </nav>
+</header>
+<section class="panel">
+  <p>{% if lang == 'en' %}Total posts{% else %}전체 게시글{% endif %}: <strong>{{ total }}</strong></p>
+  {% if rows %}
+  <table>
+    <thead><tr><th>{% if lang == "en" %}No.{% else %}번호{% endif %}</th><th>{% if lang == "en" %}Title{% else %}제목{% endif %}</th><th>{% if lang == "en" %}Author{% else %}작성자{% endif %}</th><th>{% if lang == "en" %}Views{% else %}조회{% endif %}</th><th>{% if lang == "en" %}Date{% else %}작성일{% endif %}</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="meta">{{ row.id }}</td>
+        <td><a href="/community/post/{{ row.id }}">{{ row.title }}</a></td>
+        <td>{{ row.author }}</td>
+        <td class="meta">{{ row.views }}</td>
+        <td class="meta">{{ row.created_at.strftime("%Y-%m-%d") if row.created_at else "" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p>{% if lang == 'en' %}No posts yet. Be the first to start a conversation.{% else %}아직 등록된 게시글이 없습니다. 첫 번째 글을 남겨 주세요.{% endif %}</p>
+  {% endif %}
+  <div class="pagination">
+    {% if page > 1 %}<a href="?page={{ page - 1 }}">{% if lang == 'en' %}Previous{% else %}이전{% endif %}</a>{% endif %}
+    <span>{{ page }} / {{ total_pages }}</span>
+    {% if page < total_pages %}<a href="?page={{ page + 1 }}">{% if lang == 'en' %}Next{% else %}다음{% endif %}</a>{% endif %}
+  </div>
+</section>
+
+    <footer>W-donation (WDM) · Crypto + Community + Donation = A Positive Cycle</footer>
+  </main>
+</body>
+</html>
