@@ -40,6 +40,7 @@ import requests
 import pandas as pd
 import base64
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
 import psycopg2
 # ==========================================================
 # PostgreSQL Connection Pool
@@ -1240,6 +1241,29 @@ def init_db():
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 
     )
+    """)
+
+
+    # ============================================================
+    # Public Community Boards (Korean / English)
+    # Existing content-board records remain untouched.
+    # ============================================================
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS community_posts (
+            id SERIAL PRIMARY KEY,
+            board_lang VARCHAR(2) NOT NULL CHECK (board_lang IN ('ko', 'en')),
+            author VARCHAR(40) NOT NULL,
+            title VARCHAR(200) NOT NULL,
+            content TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            views INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cur.execute("""
+        CREATE INDEX IF NOT EXISTS idx_community_posts_lang_created
+        ON community_posts (board_lang, created_at DESC)
     """)
 
     # ==========================================================
@@ -7923,6 +7947,251 @@ def start_background_jobs_once():
 start_background_jobs_once()
 # PART 10 : app.run()
 # ==========================================================
+
+
+# ============================================================
+# WDM Public Community Boards
+# Korean board: /community/ko
+# English board: /community/en
+# No account/login required. Authors use a post password to edit/delete.
+# ============================================================
+
+from werkzeug.exceptions import RequestEntityTooLarge
+
+BOARD_POST_RATE_LIMIT = {}
+BOARD_POST_INTERVAL_SECONDS = 30
+BOARD_POST_MAX_PER_IP = 5000
+
+
+def _board_lang_or_404(lang):
+    if lang not in ("ko", "en"):
+        return None
+    return lang
+
+
+def _board_client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    ip = forwarded.split(",")[0].strip() if forwarded else request.remote_addr
+    return ip or "unknown"
+
+
+def _clear_board_rate_cache(now):
+    if len(BOARD_POST_RATE_LIMIT) > BOARD_POST_MAX_PER_IP:
+        cutoff = now - BOARD_POST_INTERVAL_SECONDS
+        for key, timestamp in list(BOARD_POST_RATE_LIMIT.items()):
+            if timestamp < cutoff:
+                BOARD_POST_RATE_LIMIT.pop(key, None)
+
+
+@app.route("/community")
+def community_home():
+    return redirect("/community/ko")
+
+
+@app.route("/community/<lang>")
+def community_board(lang):
+    lang = _board_lang_or_404(lang)
+    if lang is None:
+        return "Board Not Found", 404
+
+    page = request.args.get("page", "1")
+    try:
+        page = max(1, int(page))
+    except (TypeError, ValueError):
+        page = 1
+
+    per_page = 20
+    total_row = fetch_one(
+        "SELECT COUNT(*) AS total FROM community_posts WHERE board_lang=%s",
+        (lang,)
+    )
+    total = int(total_row["total"]) if total_row else 0
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    offset = (page - 1) * per_page
+
+    rows = fetch_all("""
+        SELECT id, author, title, views, created_at
+        FROM community_posts
+        WHERE board_lang=%s
+        ORDER BY created_at DESC, id DESC
+        LIMIT %s OFFSET %s
+    """, (lang, per_page, offset))
+
+    board_template = "community_en_board.html" if lang == "en" else "community_ko_board.html"
+    return render_template(
+        board_template,
+        lang=lang,
+        rows=rows,
+        page=page,
+        total_pages=total_pages,
+        total=total
+    )
+
+
+@app.route("/community/<lang>/write", methods=["GET", "POST"])
+def community_write(lang):
+    lang = _board_lang_or_404(lang)
+    if lang is None:
+        return "Board Not Found", 404
+
+    error = None
+    if request.method == "POST":
+        # Hidden honeypot field; real visitors leave it empty.
+        if request.form.get("website", "").strip():
+            return redirect(f"/community/{lang}")
+
+        author = request.form.get("author", "").strip()
+        title = request.form.get("title", "").strip()
+        content = request.form.get("content", "").strip()
+        password = request.form.get("password", "")
+
+        if not author or not title or not content or not password:
+            error = (
+                "Please fill in every field."
+                if lang == "en" else
+                "모든 항목을 입력해 주세요."
+            )
+        elif len(author) > 40 or len(title) > 200 or len(content) > 10000:
+            error = (
+                "Input is too long. Please shorten it."
+                if lang == "en" else
+                "입력 내용이 너무 깁니다. 내용을 줄여 주세요."
+            )
+        elif len(password) < 4 or len(password) > 128:
+            error = (
+                "The post password must be 4–128 characters."
+                if lang == "en" else
+                "게시글 비밀번호는 4~128자로 입력해 주세요."
+            )
+        else:
+            now = time.time()
+            ip = _board_client_ip()
+            last_post = BOARD_POST_RATE_LIMIT.get(ip, 0)
+            if now - last_post < BOARD_POST_INTERVAL_SECONDS:
+                error = (
+                    "Please wait a moment before posting again."
+                    if lang == "en" else
+                    "도배 방지를 위해 잠시 후 다시 게시해 주세요."
+                )
+            else:
+                execute("""
+                    INSERT INTO community_posts
+                        (board_lang, author, title, content, password_hash)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (
+                    lang,
+                    author,
+                    title,
+                    content,
+                    generate_password_hash(password)
+                ))
+                BOARD_POST_RATE_LIMIT[ip] = now
+                _clear_board_rate_cache(now)
+                return redirect(f"/community/{lang}")
+
+    return render_template("community_write.html", lang=lang, error=error)
+
+
+@app.route("/community/post/<int:post_id>")
+def community_post_detail(post_id):
+    row = fetch_one("""
+        SELECT id, board_lang, author, title, content, views, created_at, updated_at
+        FROM community_posts
+        WHERE id=%s
+    """, (post_id,))
+
+    if not row:
+        return "Post Not Found", 404
+
+    execute("""
+        UPDATE community_posts
+        SET views = views + 1
+        WHERE id=%s
+    """, (post_id,))
+    row["views"] = int(row.get("views") or 0) + 1
+
+    return render_template("community_detail.html", row=row)
+
+
+@app.route("/community/post/<int:post_id>/edit", methods=["GET", "POST"])
+def community_post_edit(post_id):
+    row = fetch_one("""
+        SELECT id, board_lang, author, title, content, password_hash
+        FROM community_posts
+        WHERE id=%s
+    """, (post_id,))
+    if not row:
+        return "Post Not Found", 404
+
+    lang = row["board_lang"]
+    error = None
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if not check_password_hash(row["password_hash"], password):
+            error = (
+                "Incorrect post password."
+                if lang == "en" else
+                "게시글 비밀번호가 올바르지 않습니다."
+            )
+        else:
+            author = request.form.get("author", "").strip()
+            title = request.form.get("title", "").strip()
+            content = request.form.get("content", "").strip()
+            if not author or not title or not content:
+                error = (
+                    "Please fill in every field."
+                    if lang == "en" else
+                    "모든 항목을 입력해 주세요."
+                )
+            elif len(author) > 40 or len(title) > 200 or len(content) > 10000:
+                error = (
+                    "Input is too long."
+                    if lang == "en" else
+                    "입력 내용이 너무 깁니다."
+                )
+            else:
+                execute("""
+                    UPDATE community_posts
+                    SET author=%s, title=%s, content=%s,
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE id=%s
+                """, (author, title, content, post_id))
+                return redirect(f"/community/post/{post_id}")
+
+    return render_template(
+        "community_edit.html",
+        row=row,
+        error=error
+    )
+
+
+@app.route("/community/post/<int:post_id>/delete", methods=["POST"])
+def community_post_delete(post_id):
+    row = fetch_one("""
+        SELECT id, board_lang, password_hash
+        FROM community_posts
+        WHERE id=%s
+    """, (post_id,))
+    if not row:
+        return "Post Not Found", 404
+
+    password = request.form.get("password", "")
+    is_admin = bool(session.get("admin"))
+    if not is_admin and not check_password_hash(row["password_hash"], password):
+        lang = row["board_lang"]
+        message = (
+            "Incorrect post password."
+            if lang == "en" else
+            "게시글 비밀번호가 올바르지 않습니다."
+        )
+        return message, 403
+
+    execute("DELETE FROM community_posts WHERE id=%s", (post_id,))
+    return redirect(f"/community/{row['board_lang']}")
+
+
 
 if __name__ == "__main__":
 
