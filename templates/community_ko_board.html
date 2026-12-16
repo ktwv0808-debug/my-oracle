@@ -54,7 +54,7 @@ footer { color:var(--muted); font-size:13px; text-align:center; padding:22px 0; 
     <tbody>
     {% for row in rows %}
       <tr>
-        <td class="meta">{{ row.id }}</td>
+       <td class="meta">{{ loop.index }}</td>
         <td><a href="/community/post/{{ row.id }}">{{ row.title }}</a></td>
         <td>{{ row.author }}</td>
         <td class="meta">{{ row.views }}</td>
