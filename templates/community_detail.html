@@ -48,7 +48,7 @@ footer { color:var(--muted); font-size:13px; text-align:center; padding:22px 0; 
 </section>
 <section class="panel">
   <form method="post" action="/community/post/{{ row.id }}/delete" onsubmit="return confirm('{{ 'Delete this post?' if row.board_lang == 'en' else '이 게시글을 삭제할까요?' }}');">
-    <label>{{ 'Post password (admin may leave blank)' if row.board_lang == 'en' else '게시글 비밀번호' }}</label>
+    <label>{{ 'Post password' if row.board_lang == 'en' else '게시글 비밀번호' }}</label>
     <input type="password" name="password" autocomplete="current-password">
     <button type="submit" style="background:#a33">{{ 'Delete Post' if row.board_lang == 'en' else '게시글 삭제' }}</button>
   </form>
