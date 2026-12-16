@@ -1,110 +1,122 @@
-<!DOCTYPE html>
 
-<html>
+<!DOCTYPE html>
+<html lang="en">
 
 <head>
 
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>W-donation Admin</title>
 
 <style>
 
-body{
-
-    font-family:Arial;
-
-    background:#f5f5f5;
-
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f5f5;
+    margin: 0;
 }
 
-.container{
-
-    width:700px;
-
-    margin:60px auto;
-
-    background:white;
-
-    padding:40px;
-
-    border-radius:20px;
-
-    box-shadow:0 0 20px #ccc;
-
+.container {
+    width: 700px;
+    max-width: calc(100% - 40px);
+    margin: 60px auto;
+    background: white;
+    padding: 40px;
+    border-radius: 20px;
+    box-shadow: 0 0 20px #ccc;
+    box-sizing: border-box;
 }
 
-h1{
-
-    text-align:center;
-
+h1 {
+    text-align: center;
+    line-height: 1.8;
 }
 
-.menu{
-
-    margin-top:40px;
-
+.menu {
+    margin-top: 40px;
 }
 
-.menu a{
-
-    display:block;
-
-    padding:18px;
-
-    margin:12px 0;
-
-    background:#0066cc;
-
-    color:white;
-
-    text-decoration:none;
-
-    border-radius:10px;
-
-    font-size:20px;
-
+.menu a {
+    display: block;
+    padding: 18px;
+    margin: 12px 0;
+    background: #0066cc;
+    color: white;
+    text-decoration: none;
+    border-radius: 10px;
+    font-size: 20px;
 }
 
-.menu a:hover{
-
-    background:#004999;
-
-}
-/* ------------------------------------------------------
-Home Button
------------------------------------------------------- */
-
-.home-btn{
-
-    display:inline-block;
-
-    background:#28a745;
-
-    color:white;
-
-    text-decoration:none;
-
-    padding:12px 22px;
-
-    border-radius:10px;
-
-    font-size:16px;
-
-    font-weight:bold;
-
-    margin-bottom:20px;
-
+.menu a:hover {
+    background: #004999;
 }
 
-.home-btn:hover{
+/* Home Button */
 
-    background:#218838;
-
+.home-btn {
+    display: inline-block;
+    background: #28a745;
+    color: white;
+    text-decoration: none;
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: bold;
+    margin-bottom: 20px;
 }
-.logout{
 
-    background:#cc0000!important;
+.home-btn:hover {
+    background: #218838;
+}
+
+/* Korean Board */
+
+.korean-board {
+    background: #087c59 !important;
+}
+
+.korean-board:hover {
+    background: #05563e !important;
+}
+
+/* English Board */
+
+.english-board {
+    background: #6546a5 !important;
+}
+
+.english-board:hover {
+    background: #483078 !important;
+}
+
+/* Logout */
+
+.logout {
+    background: #cc0000 !important;
+}
+
+.logout:hover {
+    background: #990000 !important;
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+
+    .container {
+        margin: 20px auto;
+        padding: 20px;
+    }
+
+    h1 {
+        font-size: 24px;
+    }
+
+    .menu a {
+        font-size: 17px;
+        padding: 15px;
+    }
 
 }
 
@@ -118,15 +130,13 @@ Home Button
 
 <h1>
 
-<!-- ======================================================
-Home
-====================================================== -->
+<!-- Home -->
 
 <a href="/" class="home-btn">
-
 🏠 Home
-
 </a>
+
+<br>
 
 W-donation Administrator
 
@@ -135,40 +145,39 @@ W-donation Administrator
 <div class="menu">
 
 <a href="/admin/donation">
-
 📊 Donation CMS
-
 </a>
 
 <a href="/admin2/announcement">
-
 📢 Announcement CMS
-
 </a>
 
 <a href="/admin3/content">
-
 📁 Content CMS
-
 </a>
 
-<a href="/admin/community">
+<!-- Korean Free Board Administration -->
 
-💬 Community CMS
-
+<a href="/admin/community/ko" class="korean-board">
+🇰🇷 국내 한글 자유 게시판 관리
 </a>
+
+<!-- English Free Board Administration -->
+
+<a href="/admin/community/en" class="english-board">
+🌐 해외 영문 자유 게시판 관리
+</a>
+
 <a href="/admin/statistics">
+📈 접속통계
+</a>
 
-접속통계
+<a href="/admin/faq">
+❓ FAQ CMS
+</a>
 
-</a>    
-<a href="/admin/faq">❓ FAQ CMS</a>
-<a href="/admin/logout"
-
-class="logout">
-
+<a href="/admin/logout" class="logout">
 Logout
-
 </a>
 
 </div>
