@@ -3,7 +3,6 @@
 <html lang="en">
 
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -70,6 +69,16 @@ h1 {
     background: #218838;
 }
 
+/* Community */
+
+.community {
+    background: #e67e22 !important;
+}
+
+.community:hover {
+    background: #b85d12 !important;
+}
+
 /* Korean Board */
 
 .korean-board {
@@ -130,8 +139,6 @@ h1 {
 
 <h1>
 
-<!-- Home -->
-
 <a href="/" class="home-btn">
 🏠 Home
 </a>
@@ -156,16 +163,22 @@ W-donation Administrator
 📁 Content CMS
 </a>
 
-<!-- Korean Free Board Administration -->
+<!-- Community Main Link -->
 
-<a href="/admin/community/ko" class="korean-board">
-🇰🇷 국내 한글 자유 게시판 관리
+<a href="/community" class="community">
+🌐 Community
 </a>
 
-<!-- English Free Board Administration -->
+<!-- Korean Free Board -->
 
-<a href="/admin/community/en" class="english-board">
-🌐 해외 영문 자유 게시판 관리
+<a href="/community/ko" class="korean-board">
+🇰🇷 국내 한글 자유 게시판
+</a>
+
+<!-- English Free Board -->
+
+<a href="/community/en" class="english-board">
+🌐 해외 영문 자유 게시판
 </a>
 
 <a href="/admin/statistics">
@@ -185,5 +198,4 @@ Logout
 </div>
 
 </body>
-
 </html>
