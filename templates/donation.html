@@ -99,6 +99,16 @@ h1 {
     background: #483078;
 }
 
+/* Community */
+
+.community {
+    background: #e67e22;
+}
+
+.community:hover {
+    background: #b85d12;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -166,7 +176,8 @@ function changeLanguage() {
             notice: "📢 Notice",
             content: "📂 Content",
             faq: "❓ FAQ",
-            boardKo: "🇰🇷 자유 게시판",
+            community: "🌐 Community",
+            boardKo: "🇰🇷 Korean Free Board",
             boardEn: "🌐 English Free Board",
             quarter: "Quarter",
             netProfit: "Net Profit",
@@ -188,6 +199,7 @@ function changeLanguage() {
             notice: "📢 공지사항",
             content: "📂 콘텐츠",
             faq: "❓ 자주 묻는 질문",
+            community: "🌐 커뮤니티",
             boardKo: "🇰🇷 국내 자유 게시판",
             boardEn: "🌐 해외 자유 게시판",
             quarter: "분기",
@@ -311,6 +323,18 @@ function popup(url) {
              onclick="popup('/faq')">
             ❓ FAQ
         </div>
+
+        <!-- Community Link -->
+
+        <a
+            href="/community"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn community"
+            id="community"
+        >
+            🌐 Community
+        </a>
 
         <!-- Uniswap -->
 
