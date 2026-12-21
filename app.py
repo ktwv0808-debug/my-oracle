@@ -6178,63 +6178,49 @@ def admin3_content_detail(content_id):
 
 @app.route("/content")
 def content():
+    # Show 20 content posts per page.
+    per_page = 20
 
+    try:
+        page = int(request.args.get("page", "1"))
+    except (TypeError, ValueError):
+        page = 1
 
-    # --------------------------------------------------------
-    # Content Cache Check
-    # --------------------------------------------------------
+    page = max(1, page)
 
-    if (
+    # Count all content posts to calculate the number of pages.
+    total_row = fetch_one("""
+        SELECT COUNT(*) AS total
+        FROM contents
+    """)
+    total = int(total_row["total"]) if total_row else 0
 
-        CACHE["content"] is None
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    offset = (page - 1) * per_page
 
-        or
-
-        time.time() - CACHE["content_time"]
-        > CACHE_TIME["content"]
-
-    ):
-
-
-        CACHE["content"] = fetch_all("""
-
-            SELECT
-
-                id,
-
-                title,
-
-                image,
-
-                file_name,
-
-                file_path,
-
-                views,
-
-                created_at
-
-            FROM contents
-
-            ORDER BY id DESC
-
-        """)
-
-
-        CACHE["content_time"] = time.time()
-
-
-
-    rows = CACHE["content"]
-
-
+    # Fetch only the rows needed for the requested page.
+    rows = fetch_all("""
+        SELECT
+            id,
+            title,
+            image,
+            file_name,
+            file_path,
+            views,
+            created_at
+        FROM contents
+        ORDER BY id DESC
+        LIMIT %s OFFSET %s
+    """, (per_page, offset))
 
     return render_template(
-
         "content.html",
-
-        rows=rows
-
+        rows=rows,
+        page=page,
+        total_pages=total_pages,
+        total=total,
+        per_page=per_page
     )
 
 
