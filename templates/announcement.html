@@ -1,333 +1,203 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Announcement</title>
-
 <style>
-
 body{
-
     margin:0;
-
     background:#f5f7fa;
-
     font-family:Arial, sans-serif;
-
 }
-
-/* ------------------------------------------------------
-Container
------------------------------------------------------- */
-
 .container{
-
     width:900px;
-
     max-width:calc(100% - 40px);
-
     margin:50px auto;
-
     background:white;
-
     padding:40px;
-
     border-radius:20px;
-
     box-shadow:0 0 20px rgba(0,0,0,.2);
-
     position:relative;
-
     box-sizing:border-box;
-
 }
-
-/* ------------------------------------------------------
-Close Button
------------------------------------------------------- */
-
 .close-btn{
-
     position:absolute;
-
     top:20px;
-
     right:20px;
-
     background:#d9534f;
-
     color:white;
-
     padding:10px 18px;
-
     border-radius:10px;
-
     text-decoration:none;
-
     font-size:16px;
-
     font-weight:bold;
-
 }
-
-.close-btn:hover{
-
-    background:#b52b27;
-
-}
-
-/* ------------------------------------------------------
-Title
------------------------------------------------------- */
-
+.close-btn:hover{background:#b52b27;}
 h1{
-
     text-align:center;
-
     color:#0066cc;
-
     margin-bottom:40px;
-
 }
-
-/* ------------------------------------------------------
-Table
------------------------------------------------------- */
-
+.summary{
+    margin:0 0 14px;
+    color:#555;
+    font-size:14px;
+}
 table{
-
     width:100%;
-
     border-collapse:collapse;
-
 }
-
 th{
-
     background:#0066cc;
-
     color:white;
-
     padding:12px;
-
 }
-
 td{
-
     border:1px solid #ddd;
-
     padding:12px;
-
     text-align:center;
-
 }
-
-td:nth-child(2){
-
-    text-align:left;
-
-}
-
-tr:nth-child(even){
-
-    background:#f8f8f8;
-
-}
-
+td:nth-child(2){text-align:left;}
+tr:nth-child(even){background:#f8f8f8;}
 a{
-
     color:#0066cc;
-
     text-decoration:none;
-
     font-weight:bold;
-
 }
-
-a:hover{
-
-    text-decoration:underline;
-
-}
-
-/* ------------------------------------------------------
-Attachment Download
------------------------------------------------------- */
-
+a:hover{text-decoration:underline;}
 .download-link{
-
     display:inline-block;
-
     background:#28a745;
-
     color:white;
-
     padding:7px 12px;
-
     border-radius:6px;
-
     font-size:13px;
-
     white-space:nowrap;
-
 }
-
 .download-link:hover{
-
     background:#218838;
-
     color:white;
-
     text-decoration:none;
-
 }
-
-/* ------------------------------------------------------
-Mobile Responsive
------------------------------------------------------- */
-
+.pagination{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    align-items:center;
+    gap:6px;
+    margin:24px 0 4px;
+}
+.pagination a,
+.pagination span{
+    display:inline-block;
+    min-width:36px;
+    padding:8px 10px;
+    border:1px solid #ccc;
+    border-radius:5px;
+    text-align:center;
+    box-sizing:border-box;
+}
+.pagination a:hover{background:#eef5ff;}
+.pagination .current{
+    color:white;
+    background:#0066cc;
+    border-color:#0066cc;
+}
+.pagination .disabled{
+    color:#999;
+    background:#f5f5f5;
+}
 @media(max-width:700px){
-
     .container{
-
         padding:20px;
-
         margin:20px auto;
-
         overflow-x:auto;
-
     }
-
-    table{
-
-        min-width:600px;
-
-    }
-
-    h1{
-
-        font-size:24px;
-
-    }
-
+    table{min-width:600px;}
+    h1{font-size:24px;}
+    .summary{min-width:600px;}
+    .pagination{min-width:600px;}
 }
-
 </style>
-
 </head>
-
 <body>
-
-<!-- ======================================================
-Close
-====================================================== -->
-
-<a
-href="#"
-class="close-btn"
-onclick="window.open('','_self');window.close();return false;">
-
-✖ Close
-
+<a href="#" class="close-btn"
+   onclick="window.open('','_self');window.close();return false;">
+    ✖ Close
 </a>
-
 <div class="container">
+    <h1>Announcement</h1>
+    <div class="summary">
+        Total {{ total }} announcements | Page {{ page }} of {{ total_pages }} | 20 announcements per page
+    </div>
+    <table>
+        <tr>
+            <th width="8%">No</th>
+            <th>Title</th>
+            <th width="20%">Date</th>
+            <th width="20%">Attachment</th>
+        </tr>
+        {% for row in rows %}
+        <tr>
+            <td>{{ (page - 1) * per_page + loop.index }}</td>
+            <td><a href="/announcement/{{ row.id }}">{{ row.title }}</a></td>
+            <td>{{ row.created_at }}</td>
+            <td>
+                {% if row.file_name and row.file_path %}
+                <a href="{{ url_for('download_announcement_file', id=row.id) }}"
+                   class="download-link">↓ Download</a>
+                {% else %}
+                -
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        {% if not rows %}
+        <tr><td colspan="4">No announcements yet.</td></tr>
+        {% endif %}
+    </table>
 
-<h1>
+    {% if total_pages > 1 %}
+    <nav class="pagination" aria-label="Announcement pages">
+        {% if page > 1 %}
+        <a href="/announcement?page=1">First</a>
+        <a href="/announcement?page={{ page - 1 }}">Previous</a>
+        {% else %}
+        <span class="disabled">First</span>
+        <span class="disabled">Previous</span>
+        {% endif %}
 
-Announcement
+        {% set start_page = [1, page - 2]|max %}
+        {% set end_page = [total_pages, page + 2]|min %}
 
-</h1>
+        {% if start_page > 1 %}
+        <a href="/announcement?page=1">1</a>
+        {% if start_page > 2 %}<span class="disabled">…</span>{% endif %}
+        {% endif %}
 
-<table>
+        {% for page_number in range(start_page, end_page + 1) %}
+            {% if page_number == page %}
+            <span class="current" aria-current="page">{{ page_number }}</span>
+            {% else %}
+            <a href="/announcement?page={{ page_number }}">{{ page_number }}</a>
+            {% endif %}
+        {% endfor %}
 
-<tr>
+        {% if end_page < total_pages %}
+            {% if end_page < total_pages - 1 %}<span class="disabled">…</span>{% endif %}
+            <a href="/announcement?page={{ total_pages }}">{{ total_pages }}</a>
+        {% endif %}
 
-<th width="8%">
-
-No
-
-</th>
-
-<th>
-
-Title
-
-</th>
-
-<th width="20%">
-
-Date
-
-</th>
-
-<th width="20%">
-
-Attachment
-
-</th>
-
-</tr>
-
-{% for row in rows %}
-
-<tr>
-
-<td>
-
-{{ loop.index }}
-
-</td>
-
-<td>
-
-<a href="/announcement/{{ row.id }}">
-
-{{ row.title }}
-
-</a>
-
-</td>
-
-<td>
-
-{{ row.created_at }}
-
-</td>
-
-<td>
-
-{% if row.file_name and row.file_path %}
-
-<a
-href="{{ url_for('download_announcement_file', id=row.id) }}"
-class="download-link">
-
-↓ Download
-
-</a>
-
-{% else %}
-
--
-
-{% endif %}
-
-</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
-
+        {% if page < total_pages %}
+        <a href="/announcement?page={{ page + 1 }}">Next</a>
+        <a href="/announcement?page={{ total_pages }}">Last</a>
+        {% else %}
+        <span class="disabled">Next</span>
+        <span class="disabled">Last</span>
+        {% endif %}
+    </nav>
+    {% endif %}
 </div>
-
 </body>
-
 </html>
-
