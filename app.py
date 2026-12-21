@@ -5511,22 +5511,42 @@ def admin_logout():
 @app.route("/announcement")
 def announcement():
 
-    rows = fetch_all("""
+    # Show 20 announcements per page.
+    per_page = 20
 
-        SELECT *
+    try:
+        page = int(request.args.get("page", "1"))
+    except (TypeError, ValueError):
+        page = 1
 
+    page = max(1, page)
+
+    # Count all announcements to calculate the number of pages.
+    total_row = fetch_one("""
+        SELECT COUNT(*) AS total
         FROM announcements
-
-        ORDER BY created_at DESC
-
     """)
+    total = int(total_row["total"]) if total_row else 0
+
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    offset = (page - 1) * per_page
+
+    # Fetch only the announcements needed for the requested page.
+    rows = fetch_all("""
+        SELECT *
+        FROM announcements
+        ORDER BY created_at DESC, id DESC
+        LIMIT %s OFFSET %s
+    """, (per_page, offset))
 
     return render_template(
-
         "announcement.html",
-
-        rows=rows
-
+        rows=rows,
+        page=page,
+        total_pages=total_pages,
+        total=total,
+        per_page=per_page
     )
 # ==========================================================
 # Admin Announcement CMS
